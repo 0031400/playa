@@ -29,6 +29,7 @@ protected:
   void resizeGL(int width, int height) override;
 
 private:
+[[nodiscard]] QRect videoRect() const;
   void initShader();
   void initTextures();
   void releaseTextures();

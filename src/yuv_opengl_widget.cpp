@@ -67,7 +67,17 @@ YuvOpenGLWidget::~YuvOpenGLWidget() {
 }
 
 QSize YuvOpenGLWidget::minimumSizeHint() const { return {320, 240}; }
+QRect YuvOpenGLWidget::videoRect() const {
+  if (!frame_.size.isValid() || width() <= 0 || height() <= 0) {
+    return rect();
+  }
 
+  const QSize targetSize = frame_.size.scaled(size(), Qt::KeepAspectRatio);
+  const QPoint topLeft((width() - targetSize.width()) / 2,
+                       (height() - targetSize.height()) / 2);
+
+  return {topLeft, targetSize};
+}
 QSize YuvOpenGLWidget::sizeHint() const {
   if (frame_.size.isValid()) {
     return frame_.size.scaled({960, 540}, Qt::KeepAspectRatio);
@@ -97,6 +107,11 @@ void YuvOpenGLWidget::initializeGL() {
   initShader();
 }
 void YuvOpenGLWidget::paintGL() {
+  const qreal dpr = devicePixelRatioF();
+  const int fullWidth = qRound(width() * dpr);
+  const int fullHeight = qRound(height() * dpr);
+
+  glViewport(0, 0, fullWidth, fullHeight);
   glClear(GL_COLOR_BUFFER_BIT);
   if (!frame_.isValid()) {
     return;
@@ -122,6 +137,14 @@ void YuvOpenGLWidget::paintGL() {
   glBindTexture(GL_TEXTURE_2D, textures_[1]);
   glActiveTexture(GL_TEXTURE2);
   glBindTexture(GL_TEXTURE_2D, textures_[2]);
+  const QRect logicalVideoRect = videoRect();
+  const int viewportX = qRound(logicalVideoRect.x() * dpr);
+  const int viewportY = qRound(
+      (height() - logicalVideoRect.y() - logicalVideoRect.height()) * dpr);
+  const int viewportWidth = qRound(logicalVideoRect.width() * dpr);
+  const int viewportHeight = qRound(logicalVideoRect.height() * dpr);
+
+  glViewport(viewportX, viewportY, viewportWidth, viewportHeight);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   shader_.release();
 }
