@@ -34,6 +34,7 @@ private:
   int ffmpegCodecId(VideoCodec codec) const;
   QString ffmpegError(int code) const;
   VideoCodec codec_ = VideoCodec::unknown;
+  QByteArray pendingConfig_;
   QSize size_;
   AVCodecContext *codecContext_ = nullptr;
   YuvFrame makeYuvFrame(const AVFrame *frame) const;

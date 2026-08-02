@@ -51,8 +51,10 @@ void MainWindow::startScrcpy() {
   playa::scrcpy::ServerOptions options;
   options.serial = QStringLiteral("cd190141");
   options.adbPath = QStringLiteral("adb");
-  options.serverLocalPath = QStringLiteral(R"(D:\file\cpp\qt\playa\build\scrcpy-server-v4.0)");
+  options.serverLocalPath =
+      QStringLiteral(R"(D:\file\cpp\qt\playa\build\scrcpy-server-v4.0)");
   options.localPort = 27183;
+  options.videoBitRate = 20000000;
   options.serverVersion = QStringLiteral("4.0");
   options.control = true;
   options.audio = false;

@@ -85,40 +85,82 @@ bool VideoDecoder::ensureOpened() {
   }
   return open(codec_, size_);
 }
-
 void VideoDecoder::decode(VideoPacket packet) {
   if (!ensureOpened()) {
     return;
   }
+
+  const bool mergeConfig =
+      codec_ == VideoCodec::h264 || codec_ == VideoCodec::h265;
+
+  if (packet.config && mergeConfig) {
+    pendingConfig_ = std::move(packet.data);
+    return;
+  }
+
+  QByteArray payload;
+  if (mergeConfig && !pendingConfig_.isEmpty()) {
+    payload.reserve(pendingConfig_.size() + packet.data.size());
+    payload.append(pendingConfig_);
+    payload.append(packet.data);
+    pendingConfig_.clear();
+  } else {
+    payload = std::move(packet.data);
+  }
+
+  if (payload.isEmpty()) {
+    return;
+  }
+
+  if (payload.size() > std::numeric_limits<int>::max()) {
+    emit failed(QStringLiteral("video packet too large"));
+    return;
+  }
+
   av_packet_unref(packet_);
-  packet_->data = reinterpret_cast<u8 *>(packet.data.data());
-  packet_->size = static_cast<int>(packet.data.size());
-  packet_->pts = packet.config ? AV_NOPTS_VALUE : static_cast<i64>(packet.pts);
+
+  const int allocRet = av_new_packet(packet_, static_cast<int>(payload.size()));
+  if (allocRet < 0) {
+    emit failed(QStringLiteral("could not allocate video packet: %1")
+                    .arg(ffmpegError(allocRet)));
+    return;
+  }
+
+  std::memcpy(packet_->data, payload.constData(),
+              static_cast<size_t>(payload.size()));
+
+  packet_->pts = static_cast<i64>(packet.pts);
+  packet_->dts = packet_->pts;
+
   if (packet.keyFrame) {
     packet_->flags |= AV_PKT_FLAG_KEY;
   }
+
   const int sendRet = avcodec_send_packet(codecContext_, packet_);
-  packet_->data = nullptr;
-  packet_->size = 0;
   if (sendRet < 0) {
     emit failed(QStringLiteral("avcodec_send_packet failed: %1")
                     .arg(ffmpegError(sendRet)));
     return;
   }
+
   for (;;) {
     const int receiveRet = avcodec_receive_frame(codecContext_, frame_);
+
     if (receiveRet == AVERROR(EAGAIN) || receiveRet == AVERROR_EOF) {
       break;
     }
+
     if (receiveRet < 0) {
       emit failed(QStringLiteral("avcodec_receive_frame failed: %1")
                       .arg(ffmpegError(receiveRet)));
       break;
     }
+
     YuvFrame yuvFrame = makeYuvFrame(frame_);
     if (yuvFrame.isValid()) {
       emit frameReady(std::move(yuvFrame));
     }
+
     av_frame_unref(frame_);
   }
 }
@@ -148,6 +190,7 @@ YuvFrame VideoDecoder::makeYuvFrame(const AVFrame *frame) const {
 }
 void VideoDecoder::close() {
 
+  pendingConfig_.clear();
   if (packet_) {
     av_packet_free(&packet_);
   }
