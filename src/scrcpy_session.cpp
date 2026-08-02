@@ -23,6 +23,16 @@ ScrcpySession::ScrcpySession(QObject *parent) : QObject(parent) {
           &ScrcpySession::failed);
   connect(&videoReader_, &VideoStreamReader::disconnected, this,
           &ScrcpySession::stopped);
+  connect(&videoReader_, &VideoStreamReader::codecReady, &videoDecoder_,
+          &VideoDecoder::onCodecReady);
+
+  connect(&videoReader_, &VideoStreamReader::sessionReady, &videoDecoder_,
+          &VideoDecoder::onSessionReady);
+
+  connect(&videoReader_, &VideoStreamReader::packetReady, &videoDecoder_,
+          &VideoDecoder::decode);
+
+  connect(&videoDecoder_, &VideoDecoder::failed, this, &ScrcpySession::failed);
 }
 
 void ScrcpySession::start(ServerOptions options) {
@@ -40,6 +50,6 @@ void ScrcpySession::stop() {
 }
 
 ControlSocket *ScrcpySession::controlSocket() { return &controlSocket_; }
-
+VideoDecoder *ScrcpySession::videoDecoder() { return &videoDecoder_; }
 VideoStreamReader *ScrcpySession::videoReader() { return &videoReader_; }
 } // namespace playa::scrcpy

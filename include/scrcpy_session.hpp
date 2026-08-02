@@ -3,7 +3,7 @@
 #include "scrcpy_server.hpp"
 #include "scrcpy_tunnel.hpp"
 #include "video_stream_reader.hpp"
-
+#include "video_decoder.hpp"
 #include <QObject>
 #include <QString>
 
@@ -16,6 +16,7 @@ public:
   void start(ServerOptions options);
   void stop();
   [[nodiscard]] ControlSocket *controlSocket();
+  [[nodiscard]] VideoDecoder *videoDecoder();
   [[nodiscard]] VideoStreamReader *videoReader();
 signals:
   void connected(DeviceInfo info);
@@ -26,6 +27,7 @@ private:
   ScrcpyTunnel tunnel_;
   ScrcpyServer server_;
   ControlSocket controlSocket_;
+  VideoDecoder videoDecoder_;
   VideoStreamReader videoReader_;
 };
 } // namespace playa::scrcpy
