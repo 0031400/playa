@@ -15,6 +15,10 @@ qt_add_executable(playa
     include/control_socket.hpp
     include/scrcpy_server.hpp
     include/scrcpy_tunnel.hpp
+    include/video_stream_reader.hpp
+    include/scrcpy_session.hpp
+    src/scrcpy_session.cpp
+    src/video_stream_reader.cpp
     src/mainwindow.cpp
     src/control_socket.cpp
     src/adb_process.cpp

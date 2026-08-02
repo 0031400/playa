@@ -46,9 +46,7 @@ void ControlSocket::close() {
   }
   socket_->disconnect(this);
   socket_->close();
-  if (ownsSocket) {
-    socket_->deleteLater();
-  }
+  socket_->deleteLater();
   socket_ = nullptr;
   ownsSocket = false;
 }

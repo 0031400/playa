@@ -36,7 +36,9 @@ void ScrcpyServer::start(ServerOptions options) {
 
 void ScrcpyServer::stop() {
   serverProcess_.kill();
-  adb_.reverseRemove(options_.serial, socketName());
+  if (!options_.serial.isEmpty()) {
+    adb_.reverseRemove(options_.serial, socketName());
+  }
   step_ = Step::idle;
 }
 void ScrcpyServer::runCurrentStep() {
