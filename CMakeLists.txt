@@ -14,11 +14,13 @@ qt_add_executable(playa
     include/adb_process.hpp
     include/control_socket.hpp
     include/scrcpy_server.hpp
+    include/scrcpy_tunnel.hpp
     src/mainwindow.cpp
     src/control_socket.cpp
     src/adb_process.cpp
     src/control_msg.cpp
     src/scrcpy_server.cpp
+    src/scrcpy_tunnel.cpp
 )
 
 

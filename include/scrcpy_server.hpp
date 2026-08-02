@@ -11,7 +11,7 @@ struct ServerOptions {
   QString serverLocalPath;
   QString serverRemotePath =
       QStringLiteral("/data/local/tmp/scrcpy-server.jar");
-  QString serverVersion = QStringLiteral("3.2");
+  QString serverVersion = QStringLiteral("4.0");
   quint16 localPort = 27183;
   quint32 scid = 0x12345678;
   quint32 videoBitRate = 8000000;
