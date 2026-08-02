@@ -11,8 +11,11 @@ set(CMAKE_AUTORCC ON)
 qt_add_executable(playa
     src/main.cpp
     include/mainwindow.hpp
+    include/adb_process.hpp
+    include/control_socket.hpp
     src/mainwindow.cpp
     src/control_socket.cpp
+    src/adb_process.cpp
     src/control_msg.cpp
 )
 
