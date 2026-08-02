@@ -1,5 +1,4 @@
 #include "adb_process.hpp"
-#include <algorithm>
 #include <qobject.h>
 #include <qprocess.h>
 #include <qtmetamacros.h>
@@ -37,7 +36,7 @@ void AdbProcess::kill() {
   }
 }
 
-void AdbProcess::devices() { execute({QStringLiteral("devies")}); }
+void AdbProcess::devices() { execute({QStringLiteral("devices")}); }
 void AdbProcess::push(QString serial, QString localPath, QString remotePath) {
   execute({QStringLiteral("-s"), serial, QStringLiteral("push"), localPath,
            remotePath});
