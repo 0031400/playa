@@ -11,7 +11,6 @@ ControlSocket ::ControlSocket(QObject *parent) : QObject(parent) {}
 void ControlSocket::connectToLocalPort(quint16 port) {
   close();
   socket_ = new QTcpSocket(this);
-  ownsSocket = true;
   connect(socket_, &QTcpSocket::connected, this, &ControlSocket::connected);
   connect(socket_, &QTcpSocket::disconnected, this,
           &ControlSocket::disconnected);
@@ -25,7 +24,6 @@ void ControlSocket::connectToLocalPort(quint16 port) {
 void ControlSocket::attachSocket(QTcpSocket *socket) {
   close();
   socket_ = socket;
-  ownsSocket = false;
   if (!socket_) {
     return;
   }
@@ -48,7 +46,6 @@ void ControlSocket::close() {
   socket_->close();
   socket_->deleteLater();
   socket_ = nullptr;
-  ownsSocket = false;
 }
 
 bool ControlSocket::isConnected() const {

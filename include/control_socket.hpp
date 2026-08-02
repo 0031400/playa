@@ -25,6 +25,5 @@ signals:
 
 private:
   QTcpSocket *socket_ = nullptr;
-  bool ownsSocket = false;
 };
 } // namespace playa::scrcpy
