@@ -10,6 +10,7 @@
 #include <qaction.h>
 #include <qhashfunctions.h>
 #include <qmainwindow.h>
+#include <qobject.h>
 #include <utility>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
@@ -22,8 +23,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   stopAction_ = toolbar->addAction(QStringLiteral("Stop"));
   stopAction_->setEnabled(false);
   connect(startAction_, &QAction::triggered, this, &MainWindow::startScrcpy);
-  connect(stopAction_, &QAction::triggered, &session_,
-          &playa::scrcpy::ScrcpySession::stop);
+  connect(stopAction_, &QAction::triggered, this, [this]() {
+    session_.stop();
+    statusBar()->showMessage(QStringLiteral("Stopped"));
+    startAction_->setEnabled(true);
+    stopAction_->setEnabled(false);
+  });
   connect(session_.videoDecoder(), &playa::scrcpy::VideoDecoder::frameReady,
           videoWidget_, &playa::scrcpy::YuvOpenGLWidget::setFrame);
   connect(&session_, &playa::scrcpy::ScrcpySession::connected, this,
@@ -35,7 +40,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
           });
   connect(&session_, &playa::scrcpy::ScrcpySession::failed, this,
           [this](const QString &message) {
-            statusBar()->showMessage(message);
+            statusBar()->showMessage(QStringLiteral("failed: %1").arg(message));
             startAction_->setEnabled(true);
             stopAction_->setEnabled(false);
           });

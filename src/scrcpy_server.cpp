@@ -35,8 +35,10 @@ void ScrcpyServer::start(ServerOptions options) {
 }
 
 void ScrcpyServer::stop() {
+  const bool hadSession = step_ != Step::idle || serverProcess_.isRunning();
+
   serverProcess_.kill();
-  if (!options_.serial.isEmpty()) {
+  if (hadSession && !options_.serial.isEmpty()) {
     adb_.reverseRemove(options_.serial, socketName());
   }
   step_ = Step::idle;

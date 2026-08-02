@@ -12,6 +12,7 @@ ScrcpySession::ScrcpySession(QObject *parent) : QObject(parent) {
   connect(&tunnel_, &ScrcpyTunnel::connected, this,
           [this](DeviceInfo info, QTcpSocket *videoSocket,
                  QTcpSocket *controlSocket) {
+            running_ = true;
             controlSocket_.attachSocket(controlSocket);
             videoReader_.attachSocket(videoSocket);
             emit connected(info);
@@ -36,17 +37,24 @@ ScrcpySession::ScrcpySession(QObject *parent) : QObject(parent) {
 }
 
 void ScrcpySession::start(ServerOptions options) {
-  stop();
+  if (running_) {
+    stop();
+  }
   if (!tunnel_.listen(options.localPort)) {
     return;
   }
   server_.start(std::move(options));
 }
 void ScrcpySession::stop() {
+  const bool wasRunning = running_;
+  running_ = false;
   controlSocket_.close();
   videoReader_.close();
   tunnel_.close();
   server_.stop();
+  if (wasRunning) {
+    emit stopped();
+  }
 }
 
 ControlSocket *ScrcpySession::controlSocket() { return &controlSocket_; }

@@ -29,5 +29,6 @@ private:
   ControlSocket controlSocket_;
   VideoDecoder videoDecoder_;
   VideoStreamReader videoReader_;
+  bool running_ = false;
 };
 } // namespace playa::scrcpy
