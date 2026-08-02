@@ -18,7 +18,7 @@ namespace playa::scrcpy {
 namespace {
 class ByteWriter {
 public:
-  void u8(u8 value) { data_.append(value); }
+  void u8(u8 value) { data_.append(static_cast<char>(value)); }
   void u16be(u16 value) {
     data_.append(static_cast<char>((value >> 8) & 0xff));
     data_.append(static_cast<char>(value & 0xff));

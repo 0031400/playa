@@ -24,7 +24,7 @@ enum class ControlMsgType : u8 {
   injectScrollEvent = 3,
   backOrScreenOn = 4,
   expandNotificationPanel = 5,
-  expandSettingPanel = 6,
+  expandSettingsPanel = 6,
   collapsePanels = 7,
   getClipboard = 8,
   setClipboard = 9,
