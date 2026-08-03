@@ -2,13 +2,15 @@
 
 #include "scrcpy_server.hpp"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLatin1StringView>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStatusBar>
-#include <QLatin1StringView>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -17,6 +19,14 @@ constexpr auto kSettingsGroup = "scrcpy";
 constexpr auto kAdbPathKey = "adbPath";
 constexpr auto kServerLocalPathKey = "serverLocalPath";
 constexpr auto kVideoBitRateKey = "videoBitRate";
+QString settingsFilePath() {
+  QDir dataDir(QCoreApplication::applicationDirPath());
+  if (!dataDir.exists(QStringLiteral("data"))) {
+    dataDir.mkdir(QStringLiteral("data"));
+  }
+  dataDir.cd(QStringLiteral("data"));
+  return dataDir.filePath(QStringLiteral("config.ini"));
+}
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
@@ -116,7 +126,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 }
 
 void MainWindow::loadSettings() {
-  QSettings settings;
+  QSettings settings(settingsFilePath(), QSettings::IniFormat);
   settings.beginGroup(QLatin1StringView(kSettingsGroup));
   adbPathEdit_->setText(
       settings.value(QLatin1StringView(kAdbPathKey), QStringLiteral("adb"))
@@ -129,7 +139,7 @@ void MainWindow::loadSettings() {
 }
 
 void MainWindow::saveSettings() const {
-  QSettings settings;
+  QSettings settings(settingsFilePath(), QSettings::IniFormat);
   settings.beginGroup(QLatin1StringView(kSettingsGroup));
   settings.setValue(QLatin1StringView(kAdbPathKey),
                     adbPathEdit_->text().trimmed());
@@ -141,7 +151,6 @@ void MainWindow::saveSettings() const {
 }
 
 void MainWindow::refreshDevices() {
-  saveSettings();
   deviceList_->clear();
   refreshButton_->setEnabled(false);
   statusBar()->showMessage(QStringLiteral("Refreshing devices..."));
@@ -185,7 +194,6 @@ MainWindow::makeOptions(const QString &serial) const {
 }
 
 void MainWindow::openDevice(const QString &serial) {
-  saveSettings();
 
   if (!videoWidget_) {
     videoWidget_ = new playa::scrcpy::YuvOpenGLWidget;
