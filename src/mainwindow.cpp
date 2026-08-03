@@ -40,9 +40,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   adbPathEdit_ = new QLineEdit(this);
   serverLocalPathEdit_ = new QLineEdit(this);
   videoBitRateSpin_ = new QSpinBox(this);
-  videoBitRateSpin_->setRange(1, 100000000);
-  videoBitRateSpin_->setSingleStep(1000000);
-  videoBitRateSpin_->setSuffix(QStringLiteral(" bps"));
+  videoBitRateSpin_->setRange(1, 100);
+  videoBitRateSpin_->setSingleStep(1);
+  videoBitRateSpin_->setSuffix(QStringLiteral(" Mbps"));
 
   formLayout->addRow(QStringLiteral("adb path"), adbPathEdit_);
   formLayout->addRow(QStringLiteral("serverLocalPath"), serverLocalPathEdit_);
@@ -134,7 +134,7 @@ void MainWindow::loadSettings() {
   serverLocalPathEdit_->setText(
       settings.value(QLatin1StringView(kServerLocalPathKey)).toString());
   videoBitRateSpin_->setValue(
-      settings.value(QLatin1StringView(kVideoBitRateKey), 20000000).toInt());
+      settings.value(QLatin1StringView(kVideoBitRateKey), 8).toInt());
   settings.endGroup();
 }
 
@@ -186,7 +186,8 @@ MainWindow::makeOptions(const QString &serial) const {
   options.adbPath = adbPathEdit_->text().trimmed();
   options.serverLocalPath = serverLocalPathEdit_->text().trimmed();
   options.localPort = 27183;
-  options.videoBitRate = static_cast<quint32>(videoBitRateSpin_->value());
+  options.videoBitRate =
+      static_cast<quint32>(videoBitRateSpin_->value()) * 1000000;
   options.serverVersion = QStringLiteral("4.0");
   options.control = true;
   options.audio = false;
