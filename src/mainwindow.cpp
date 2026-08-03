@@ -203,6 +203,10 @@ void MainWindow::openDevice(const QString &serial) {
       session_.stop();
       videoWidget_ = nullptr;
     });
+    connect(videoWidget_, &playa::scrcpy::YuvOpenGLWidget::controlMsg, this,
+            [this](const playa::scrcpy::ControlMsg &msg) {
+              session_.controlSocket()->send(msg);
+            });
   }
 
   videoWidget_->resize(960, 540);

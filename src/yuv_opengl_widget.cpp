@@ -1,9 +1,15 @@
 #include "yuv_opengl_widget.hpp"
 
+#include "control_msg.hpp"
 #include <QCoreApplication>
 #include <qcoreapplication.h>
 #include <qnamespace.h>
 #include <qopenglext.h>
+
+#include <QMouseEvent>
+#include <QWheelEvent>
+#include <algorithm>
+#include <optional>
 #include <qopenglshaderprogram.h>
 #include <utility>
 
@@ -58,6 +64,8 @@ void main() {
 }; // namespace
 YuvOpenGLWidget::YuvOpenGLWidget(QWidget *parent) : QOpenGLWidget(parent) {
   setMinimumSize(320, 240);
+
+  setMouseTracking(true);
 }
 YuvOpenGLWidget::~YuvOpenGLWidget() {
   makeCurrent();
@@ -105,6 +113,99 @@ void YuvOpenGLWidget::initializeGL() {
   vbo_.bind();
   vbo_.allocate(coordinates, sizeof(coordinates));
   initShader();
+}
+std::optional<Position>
+YuvOpenGLWidget::mapToDevicePosition(QPointF widgetPos) const {
+  if (!frame_.size.isValid()) {
+    return std::nullopt;
+  }
+
+  const QRect vr = videoRect();
+  if (!vr.contains(widgetPos.toPoint())) {
+    return std::nullopt;
+  }
+
+  const double xRatio =
+      (widgetPos.x() - vr.x()) / static_cast<double>(vr.width());
+  const double yRatio =
+      (widgetPos.y() - vr.y()) / static_cast<double>(vr.height());
+
+  const int x = std::clamp(static_cast<int>(xRatio * frame_.size.width()), 0,
+                           frame_.size.width() - 1);
+  const int y = std::clamp(static_cast<int>(yRatio * frame_.size.height()), 0,
+                           frame_.size.height() - 1);
+
+  return Position{
+      .point = QPoint(x, y),
+      .screenSize = frame_.size,
+  };
+}
+void YuvOpenGLWidget::mousePressEvent(QMouseEvent *event) {
+  const auto position = mapToDevicePosition(event->position());
+  if (!position) {
+    return;
+  }
+
+  if (event->button() == Qt::LeftButton) {
+    emit controlMsg(touchDown(pointer_id_mouse, *position));
+    event->accept();
+    return;
+  }
+
+  if (event->button() == Qt::RightButton) {
+    emit controlMsg(keyDown(android::KeyCode::back));
+    emit controlMsg(keyUp(android::KeyCode::back));
+    event->accept();
+    return;
+  }
+
+  if (event->button() == Qt::MiddleButton) {
+    emit controlMsg(keyDown(android::KeyCode::home));
+    emit controlMsg(keyUp(android::KeyCode::home));
+    event->accept();
+    return;
+  }
+}
+
+void YuvOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
+  if (!(event->buttons() & Qt::LeftButton)) {
+    return;
+  }
+
+  const auto position = mapToDevicePosition(event->position());
+  if (!position) {
+    return;
+  }
+
+  emit controlMsg(touchMove(pointer_id_mouse, *position));
+  event->accept();
+}
+
+void YuvOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
+  const auto position = mapToDevicePosition(event->position());
+  if (!position) {
+    return;
+  }
+
+  if (event->button() == Qt::LeftButton) {
+    emit controlMsg(touchUp(pointer_id_mouse, *position));
+    event->accept();
+  }
+}
+
+void YuvOpenGLWidget::wheelEvent(QWheelEvent *event) {
+  const auto position = mapToDevicePosition(event->position());
+  if (!position) {
+    return;
+  }
+
+  const QPoint angle = event->angleDelta();
+  const float horizontal =
+      angle.x() == 0 ? 0.0f : (angle.x() > 0 ? 1.0f : -1.0f);
+  const float vertical = angle.y() == 0 ? 0.0f : (angle.y() > 0 ? 1.0f : -1.0f);
+
+  emit controlMsg(::playa::scrcpy::scroll(*position, horizontal, vertical));
+  event->accept();
 }
 void YuvOpenGLWidget::paintGL() {
   const qreal dpr = devicePixelRatioF();
