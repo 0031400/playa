@@ -170,6 +170,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
   connect(&session_, &playa::scrcpy::ScrcpySession::connected, this,
           [this](playa::scrcpy::DeviceInfo info) {
+            reconnectTimer_.stop();
             statusBar()->showMessage(
                 QStringLiteral("Connected: %1").arg(info.name));
           });
@@ -177,10 +178,19 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   connect(&session_, &playa::scrcpy::ScrcpySession::failed, this,
           [this](const QString &message) {
             statusBar()->showMessage(QStringLiteral("failed: %1").arg(message));
+            scheduleReconnect();
           });
 
   connect(&session_, &playa::scrcpy::ScrcpySession::stopped, this,
-          [this]() { statusBar()->showMessage(QStringLiteral("Stopped")); });
+          [this]() {
+            statusBar()->showMessage(QStringLiteral("Stopped"));
+            scheduleReconnect();
+          });
+
+  reconnectTimer_.setInterval(1000);
+  reconnectTimer_.setSingleShot(true);
+  connect(&reconnectTimer_, &QTimer::timeout, this,
+          &MainWindow::reconnectDevice);
 
   reloadKeyMaps();
 
@@ -189,6 +199,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 }
 
 MainWindow::~MainWindow() {
+  reconnectEnabled_ = false;
+  reconnectTimer_.stop();
   session_.stop();
 }
 
@@ -277,6 +289,9 @@ void MainWindow::openDevice(const QString &serial) {
     videoWindow_->setAttribute(Qt::WA_DeleteOnClose);
 
     connect(videoWindow_, &QObject::destroyed, this, [this]() {
+      reconnectEnabled_ = false;
+      reconnectTimer_.stop();
+      reconnectSerial_.clear();
       session_.stop();
       videoWindow_ = nullptr;
     });
@@ -295,6 +310,9 @@ void MainWindow::openDevice(const QString &serial) {
   videoWindow_->show();
   videoWindow_->raise();
   videoWindow_->activateWindow();
+  reconnectSerial_ = serial;
+  reconnectEnabled_ = true;
+  reconnectTimer_.stop();
 
   const int keyMapIndex = keyMapList_->currentRow();
   if (keyMapIndex <= 0) {
@@ -304,7 +322,37 @@ void MainWindow::openDevice(const QString &serial) {
   }
 
   statusBar()->showMessage(QStringLiteral("Starting %1...").arg(serial));
+  startingSession_ = true;
   session_.start(makeOptions(serial));
+  startingSession_ = false;
+}
+
+void MainWindow::scheduleReconnect() {
+  if (!reconnectEnabled_ || startingSession_ || !videoWindow_ ||
+      reconnectSerial_.isEmpty()) {
+    return;
+  }
+
+  if (reconnectTimer_.isActive()) {
+    return;
+  }
+
+  statusBar()->showMessage(
+      QStringLiteral("连接断开，1 秒后重连: %1").arg(reconnectSerial_));
+  reconnectTimer_.start();
+}
+
+void MainWindow::reconnectDevice() {
+  if (!reconnectEnabled_ || !videoWindow_ || reconnectSerial_.isEmpty()) {
+    return;
+  }
+
+  statusBar()->showMessage(
+      QStringLiteral("正在重连: %1").arg(reconnectSerial_));
+
+  startingSession_ = true;
+  session_.start(makeOptions(reconnectSerial_));
+  startingSession_ = false;
 }
 
 QString MainWindow::keyMapDirPath() const {

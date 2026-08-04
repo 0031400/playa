@@ -10,6 +10,7 @@
 #include <QMainWindow>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QTimer>
 #include <QVector>
 
 class MainWindow : public QMainWindow {
@@ -35,6 +36,8 @@ private:
   void deleteSelectedKeyMap();
   void applySelectedKeyMap();
   [[nodiscard]] int selectedKeyMapIndex() const;
+  void scheduleReconnect();
+  void reconnectDevice();
   QString keyMapDirPath() const;
 
   QLineEdit *adbPathEdit_ = nullptr;
@@ -57,4 +60,8 @@ private:
 
   QVector<playa::scrcpy::KeyMapData> keyMaps_;
   playa::scrcpy::VideoWindow *videoWindow_ = nullptr;
+  QTimer reconnectTimer_;
+  QString reconnectSerial_;
+  bool reconnectEnabled_ = false;
+  bool startingSession_ = false;
 };
