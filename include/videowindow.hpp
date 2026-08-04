@@ -9,7 +9,7 @@
 #include <QToolButton>
 #include <QWidget>
 
-class QAction;
+class QMenu;
 
 namespace playa::scrcpy {
 
@@ -20,6 +20,7 @@ public:
   explicit VideoWindow(QWidget *parent = nullptr);
 
   void setFrame(YuvFrame frame);
+  void setKeyMapProfiles(QVector<KeyMapData> profiles);
   void setKeyMap(KeyMapData keyMap);
   void setKeyMapFile(const QString &filePath);
   void clearKeyMap();
@@ -36,6 +37,7 @@ protected:
 
 private:
   void syncStageGeometry();
+  void rebuildSwitchMenu();
   [[nodiscard]] Position relativeToDevicePosition(QPointF relativePos) const;
   void sendMappedPress(const KeyMapItem &item);
   void sendMappedRelease(const KeyMapItem &item);
@@ -47,14 +49,12 @@ private:
   QWidget *stage_ = nullptr;
   YuvOpenGLWidget *videoWidget_ = nullptr;
   KeyMapOverlayWidget *overlay_ = nullptr;
-  QToolButton *keyMapMenuButton_ = nullptr;
   QToolButton *editButton_ = nullptr;
   QToolButton *saveKeyMapButton_ = nullptr;
-  QToolButton *leftMouseButton_ = nullptr;
-  QToolButton *rightMouseButton_ = nullptr;
-  QToolButton *noKeyMapButton_ = nullptr;
-  QAction *closeKeyMapAction_ = nullptr;
+  QToolButton *switchKeyMapButton_ = nullptr;
+  QMenu *switchKeyMapMenu_ = nullptr;
 
+  QVector<KeyMapData> keyMapProfiles_;
   KeyMapData keyMap_;
 };
 

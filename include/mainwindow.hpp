@@ -50,7 +50,6 @@ private:
   QPushButton *addKeyMapButton_ = nullptr;
   QPushButton *renameKeyMapButton_ = nullptr;
   QPushButton *deleteKeyMapButton_ = nullptr;
-  QPushButton *noKeyMapButton_ = nullptr;
 
   QListWidget *deviceList_ = nullptr;
   QListWidget *keyMapList_ = nullptr;

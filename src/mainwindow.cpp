@@ -78,7 +78,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   deviceList_ = new QListWidget(this);
   rootLayout->addWidget(deviceList_, 1);
 
-  rootLayout->addWidget(new QLabel(QStringLiteral("Keymap（双击选择）"), this));
+  rootLayout->addWidget(new QLabel(QStringLiteral("Keymap（点击选择）"), this));
 
   auto *keyMapButtonLayout = new QHBoxLayout;
   addKeyMapButton_ = new QPushButton(QStringLiteral("新增"), this);
@@ -93,9 +93,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
   keyMapList_ = new QListWidget(this);
   rootLayout->addWidget(keyMapList_, 1);
-
-  noKeyMapButton_ = new QPushButton(QStringLiteral("不使用 keymap"), this);
-  rootLayout->addWidget(noKeyMapButton_);
 
   setCentralWidget(central);
 
@@ -127,18 +124,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
   connect(keyMapList_, &QListWidget::itemClicked, this,
           [this](QListWidgetItem *) { applySelectedKeyMap(); });
-
-  connect(keyMapList_, &QListWidget::itemDoubleClicked, this,
-          [this](QListWidgetItem *) { applySelectedKeyMap(); });
-
-  connect(noKeyMapButton_, &QPushButton::clicked, this, [this]() {
-    keyMapList_->clearSelection();
-    keyMapList_->setCurrentRow(0);
-
-    if (videoWindow_) {
-      videoWindow_->clearKeyMap();
-    }
-  });
 
   connect(&devicesAdb_, &playa::adb::AdbProcess::finished, this,
           [this](int exitCode, QByteArray output, QByteArray errorOutput) {
@@ -310,6 +295,7 @@ void MainWindow::openDevice(const QString &serial) {
   videoWindow_->show();
   videoWindow_->raise();
   videoWindow_->activateWindow();
+  videoWindow_->setKeyMapProfiles(keyMaps_);
   reconnectSerial_ = serial;
   reconnectEnabled_ = true;
   reconnectTimer_.stop();
@@ -376,6 +362,10 @@ void MainWindow::reloadKeyMaps() {
                       ? previousRow
                       : 0;
   keyMapList_->setCurrentRow(row);
+
+  if (videoWindow_) {
+    videoWindow_->setKeyMapProfiles(keyMaps_);
+  }
 
   statusBar()->showMessage(QStringLiteral("Keymaps: %1").arg(keyMaps_.size()));
 }

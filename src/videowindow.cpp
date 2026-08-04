@@ -25,33 +25,23 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
 
   auto *bar = new QHBoxLayout;
 
-  keyMapMenuButton_ = new QToolButton(this);
-  keyMapMenuButton_->setText(QStringLiteral("Keymap"));
-  keyMapMenuButton_->setPopupMode(QToolButton::InstantPopup);
-
   editButton_ = new QToolButton(this);
   editButton_->setText(QStringLiteral("编辑"));
   editButton_->setCheckable(true);
 
   saveKeyMapButton_ = new QToolButton(this);
-  saveKeyMapButton_->setText(QStringLiteral("保存 keymap"));
+  saveKeyMapButton_->setText(QStringLiteral("保存"));
   saveKeyMapButton_->setEnabled(false);
 
-  leftMouseButton_ = new QToolButton(this);
-  leftMouseButton_->setText(QStringLiteral("添加左键"));
+  switchKeyMapButton_ = new QToolButton(this);
+  switchKeyMapButton_->setText(QStringLiteral("切换"));
+  switchKeyMapButton_->setPopupMode(QToolButton::InstantPopup);
+  switchKeyMapMenu_ = new QMenu(switchKeyMapButton_);
+  switchKeyMapButton_->setMenu(switchKeyMapMenu_);
 
-  rightMouseButton_ = new QToolButton(this);
-  rightMouseButton_->setText(QStringLiteral("添加右键"));
-
-  noKeyMapButton_ = new QToolButton(this);
-  noKeyMapButton_->setText(QStringLiteral("不使用 keymap"));
-
-  bar->addWidget(keyMapMenuButton_);
   bar->addWidget(editButton_);
   bar->addWidget(saveKeyMapButton_);
-  bar->addWidget(leftMouseButton_);
-  bar->addWidget(rightMouseButton_);
-  bar->addWidget(noKeyMapButton_);
+  bar->addWidget(switchKeyMapButton_);
   bar->addStretch();
 
   root->addLayout(bar);
@@ -72,17 +62,6 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
             }
           });
 
-  auto *keyMapMenu = new QMenu(keyMapMenuButton_);
-  auto *editAction = keyMapMenu->addAction(QStringLiteral("编辑 keymap"));
-  editAction->setCheckable(true);
-  closeKeyMapAction_ = keyMapMenu->addAction(QStringLiteral("关闭 keymap"));
-  closeKeyMapAction_->setEnabled(false);
-  keyMapMenuButton_->setMenu(keyMapMenu);
-
-  connect(editAction, &QAction::toggled, editButton_, &QToolButton::setChecked);
-  connect(editButton_, &QToolButton::toggled, editAction, &QAction::setChecked);
-  connect(closeKeyMapAction_, &QAction::triggered, this, &VideoWindow::clearKeyMap);
-
   connect(editButton_, &QToolButton::toggled, overlay_,
           &KeyMapOverlayWidget::setEditMode);
 
@@ -99,19 +78,6 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
     }
   });
 
-  connect(leftMouseButton_, &QToolButton::clicked, this, [this]() {
-    editButton_->setChecked(true);
-    overlay_->beginMouseBinding(Qt::LeftButton);
-  });
-
-  connect(rightMouseButton_, &QToolButton::clicked, this, [this]() {
-    editButton_->setChecked(true);
-    overlay_->beginMouseBinding(Qt::RightButton);
-  });
-
-  connect(noKeyMapButton_, &QToolButton::clicked, this,
-          &VideoWindow::clearKeyMap);
-
   connect(overlay_, &KeyMapOverlayWidget::keyMapChanged, this,
           [this](KeyMapData keyMap) {
             keyMap_ = std::move(keyMap);
@@ -122,17 +88,23 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
           &VideoWindow::statusText);
 
   syncStageGeometry();
+  rebuildSwitchMenu();
 }
 
 void VideoWindow::setFrame(YuvFrame frame) {
   videoWidget_->setFrame(std::move(frame));
 }
 
+void VideoWindow::setKeyMapProfiles(QVector<KeyMapData> profiles) {
+  keyMapProfiles_ = std::move(profiles);
+  rebuildSwitchMenu();
+}
+
 void VideoWindow::setKeyMap(KeyMapData keyMap) {
   keyMap_ = std::move(keyMap);
   overlay_->setKeyMap(keyMap_);
-  closeKeyMapAction_->setEnabled(true);
   saveKeyMapButton_->setEnabled(true);
+  rebuildSwitchMenu();
   emit statusText(QStringLiteral("Keymap: %1").arg(keyMap_.name));
 }
 
@@ -151,8 +123,8 @@ void VideoWindow::clearKeyMap() {
   keyMap_ = {};
   overlay_->clearKeyMap();
   editButton_->setChecked(false);
-  closeKeyMapAction_->setEnabled(false);
   saveKeyMapButton_->setEnabled(false);
+  rebuildSwitchMenu();
   emit statusText(QStringLiteral("不使用 keymap"));
 }
 
@@ -203,6 +175,32 @@ void VideoWindow::syncStageGeometry() {
   videoWidget_->setGeometry(rect);
   overlay_->setGeometry(rect);
   overlay_->raise();
+}
+
+void VideoWindow::rebuildSwitchMenu() {
+  if (!switchKeyMapMenu_) {
+    return;
+  }
+
+  switchKeyMapMenu_->clear();
+
+  auto *noneAction =
+      switchKeyMapMenu_->addAction(QStringLiteral("不使用 keymap"));
+  noneAction->setCheckable(true);
+  noneAction->setChecked(!keyMap_.isEnabled());
+  connect(noneAction, &QAction::triggered, this, &VideoWindow::clearKeyMap);
+
+  if (!keyMapProfiles_.isEmpty()) {
+    switchKeyMapMenu_->addSeparator();
+  }
+
+  for (const auto &profile : keyMapProfiles_) {
+    auto *action = switchKeyMapMenu_->addAction(profile.name);
+    action->setCheckable(true);
+    action->setChecked(keyMap_.filePath == profile.filePath);
+    connect(action, &QAction::triggered, this,
+            [this, filePath = profile.filePath]() { setKeyMapFile(filePath); });
+  }
 }
 
 Position VideoWindow::relativeToDevicePosition(QPointF relativePos) const {
