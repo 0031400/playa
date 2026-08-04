@@ -36,8 +36,8 @@ QString mouseLabel(const QString &input) {
 }
 
 QString actionLabel(KeyMapActionType action) {
-  return action == KeyMapActionType::Tap ? QStringLiteral("直接按下")
-                                         : QStringLiteral("同时按下");
+  return action == KeyMapActionType::Tap ? QStringLiteral("单击")
+                                         : QStringLiteral("长按");
 }
 
 } // namespace
@@ -337,13 +337,13 @@ void KeyMapOverlayWidget::setPendingKey(QKeyEvent *event) {
 void KeyMapOverlayWidget::showContextMenu(QPointF overlayPos, QPoint globalPos) {
   QMenu menu(this);
 
-  auto *keyboardHold = menu.addAction(QStringLiteral("键盘按键 - 同时按下"));
-  auto *keyboardTap = menu.addAction(QStringLiteral("键盘按键 - 直接按下"));
+  auto *keyboardHold = menu.addAction(QStringLiteral("键盘按键 - 长按"));
+  auto *keyboardTap = menu.addAction(QStringLiteral("键盘按键 - 单击"));
   menu.addSeparator();
-  auto *leftHold = menu.addAction(QStringLiteral("左键 - 同时按下"));
-  auto *leftTap = menu.addAction(QStringLiteral("左键 - 直接按下"));
-  auto *rightHold = menu.addAction(QStringLiteral("右键 - 同时按下"));
-  auto *rightTap = menu.addAction(QStringLiteral("右键 - 直接按下"));
+  auto *leftHold = menu.addAction(QStringLiteral("左键 - 长按"));
+  auto *leftTap = menu.addAction(QStringLiteral("左键 - 单击"));
+  auto *rightHold = menu.addAction(QStringLiteral("右键 - 长按"));
+  auto *rightTap = menu.addAction(QStringLiteral("右键 - 单击"));
 
   QAction *selected = menu.exec(globalPos);
   if (!selected) {
@@ -373,8 +373,8 @@ void KeyMapOverlayWidget::showItemContextMenu(int index, QPoint globalPos) {
   QMenu menu(this);
   auto *setKey = menu.addAction(QStringLiteral("设置键盘按键"));
   menu.addSeparator();
-  auto *hold = menu.addAction(QStringLiteral("类型: 同时按下"));
-  auto *tap = menu.addAction(QStringLiteral("类型: 直接按下"));
+  auto *hold = menu.addAction(QStringLiteral("类型: 长按"));
+  auto *tap = menu.addAction(QStringLiteral("类型: 单击"));
   menu.addSeparator();
   auto *remove = menu.addAction(QStringLiteral("删除"));
 
