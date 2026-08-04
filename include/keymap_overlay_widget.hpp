@@ -31,6 +31,7 @@ public:
   void beginMouseBinding(Qt::MouseButton button, KeyMapActionType action,
                          QPointF overlayPos);
   void beginMouseBinding(Qt::MouseButton button);
+  void addWasdJoystick(QPointF overlayPos);
 
 signals:
   void keyMapChanged(playa::scrcpy::KeyMapData keyMap);

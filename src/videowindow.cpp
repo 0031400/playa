@@ -2,6 +2,7 @@
 
 #include <QAction>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -11,6 +12,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace playa::scrcpy {
@@ -101,6 +103,7 @@ void VideoWindow::setKeyMapProfiles(QVector<KeyMapData> profiles) {
 }
 
 void VideoWindow::setKeyMap(KeyMapData keyMap) {
+  releaseJoystick();
   keyMap_ = std::move(keyMap);
   overlay_->setKeyMap(keyMap_);
   saveKeyMapButton_->setEnabled(true);
@@ -120,6 +123,7 @@ void VideoWindow::setKeyMapFile(const QString &filePath) {
 }
 
 void VideoWindow::clearKeyMap() {
+  releaseJoystick();
   keyMap_ = {};
   overlay_->clearKeyMap();
   editButton_->setChecked(false);
@@ -147,6 +151,11 @@ void VideoWindow::keyReleaseEvent(QKeyEvent *event) {
   }
 
   QWidget::keyReleaseEvent(event);
+}
+
+void VideoWindow::focusOutEvent(QFocusEvent *event) {
+  releaseJoystick();
+  QWidget::focusOutEvent(event);
 }
 
 bool VideoWindow::eventFilter(QObject *watched, QEvent *event) {
@@ -203,6 +212,50 @@ void VideoWindow::rebuildSwitchMenu() {
   }
 }
 
+void VideoWindow::resetJoystickState() {
+  joystickUp_ = false;
+  joystickDown_ = false;
+  joystickLeft_ = false;
+  joystickRight_ = false;
+  joystickActive_ = false;
+  joystickCurrentPos_ = {};
+}
+
+void VideoWindow::releaseJoystick() {
+  if (!joystickActive_) {
+    resetJoystickState();
+    return;
+  }
+
+  emit controlMsg(touchUp(static_cast<u64>(qHash(QStringLiteral("Joystick_WASD"))),
+                          relativeToDevicePosition(joystickCurrentPos_)));
+  resetJoystickState();
+}
+
+void VideoWindow::updateJoystickTouch() {
+  const auto *item = wasdJoystick();
+  if (!item) {
+    releaseJoystick();
+    return;
+  }
+
+  if (!joystickUp_ && !joystickDown_ && !joystickLeft_ && !joystickRight_) {
+    releaseJoystick();
+    return;
+  }
+
+  const auto pointerId = static_cast<u64>(qHash(QStringLiteral("Joystick_WASD")));
+  const QPointF target = joystickTarget(*item);
+
+  if (!joystickActive_) {
+    emit controlMsg(touchDown(pointerId, relativeToDevicePosition(item->pos)));
+    joystickActive_ = true;
+  }
+
+  joystickCurrentPos_ = target;
+  emit controlMsg(touchMove(pointerId, relativeToDevicePosition(target)));
+}
+
 Position VideoWindow::relativeToDevicePosition(QPointF relativePos) const {
   const QSize size = videoWidget_->currentFrameSize();
   if (!size.isValid() || size.width() <= 0 || size.height() <= 0) {
@@ -215,6 +268,41 @@ Position VideoWindow::relativeToDevicePosition(QPointF relativePos) const {
                            size.height() - 1);
 
   return {.point = QPoint(x, y), .screenSize = size};
+}
+
+QPointF VideoWindow::joystickTarget(const KeyMapItem &item) const {
+  double dx = 0.0;
+  double dy = 0.0;
+
+  if (joystickLeft_) {
+    dx -= 1.0;
+  }
+  if (joystickRight_) {
+    dx += 1.0;
+  }
+  if (joystickUp_) {
+    dy -= 1.0;
+  }
+  if (joystickDown_) {
+    dy += 1.0;
+  }
+
+  const double length = std::sqrt(dx * dx + dy * dy);
+  if (length > 0.0) {
+    dx /= length;
+    dy /= length;
+  }
+
+  return {std::clamp(item.pos.x() + dx * item.radius, 0.0, 1.0),
+          std::clamp(item.pos.y() + dy * item.radius, 0.0, 1.0)};
+}
+
+const KeyMapItem *VideoWindow::wasdJoystick() const {
+  if (!keyMap_.isEnabled()) {
+    return nullptr;
+  }
+
+  return keyMap_.find(KeyMapInputType::Joystick, QStringLiteral("WASD"));
 }
 
 void VideoWindow::sendMappedPress(const KeyMapItem &item) {
@@ -249,6 +337,35 @@ QString VideoWindow::mouseInputName(Qt::MouseButton button) const {
 bool VideoWindow::handleMappedKeyEvent(QKeyEvent *event, bool pressed) {
   if (!keyMap_.isEnabled() || editButton_->isChecked() || event->isAutoRepeat()) {
     return false;
+  }
+
+  if (wasdJoystick()) {
+    bool *state = nullptr;
+    switch (event->key()) {
+    case Qt::Key_W:
+      state = &joystickUp_;
+      break;
+    case Qt::Key_A:
+      state = &joystickLeft_;
+      break;
+    case Qt::Key_S:
+      state = &joystickDown_;
+      break;
+    case Qt::Key_D:
+      state = &joystickRight_;
+      break;
+    default:
+      break;
+    }
+
+    if (state) {
+      if (*state != pressed) {
+        *state = pressed;
+        updateJoystickTouch();
+      }
+      event->accept();
+      return true;
+    }
   }
 
   const auto *item = keyMap_.find(KeyMapInputType::Key, keyInputName(event));

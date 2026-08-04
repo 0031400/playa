@@ -11,6 +11,7 @@ namespace playa::scrcpy {
 enum class KeyMapInputType {
   Key,
   Mouse,
+  Joystick,
 };
 
 enum class KeyMapActionType {
@@ -24,6 +25,7 @@ struct KeyMapItem {
   QString input;
   QString label;
   QPointF pos;
+  double radius = 0.12;
 };
 
 struct KeyMapData {
@@ -35,7 +37,7 @@ struct KeyMapData {
   [[nodiscard]] const KeyMapItem *find(KeyMapInputType type, const QString &input) const;
   KeyMapItem *find(KeyMapInputType type, const QString &input);
   void upsert(KeyMapInputType type, const QString &input, const QString &label,
-              KeyMapActionType action, QPointF pos);
+              KeyMapActionType action, QPointF pos, double radius = 0.12);
   bool removeAt(QPointF pos, double radius);
 };
 

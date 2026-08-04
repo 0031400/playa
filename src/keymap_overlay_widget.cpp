@@ -129,6 +129,15 @@ void KeyMapOverlayWidget::beginMouseBinding(Qt::MouseButton button) {
   emit statusText(QStringLiteral("点击画面位置绑定 %1").arg(pendingLabel_));
 }
 
+void KeyMapOverlayWidget::addWasdJoystick(QPointF overlayPos) {
+  keyMap_.upsert(KeyMapInputType::Joystick, QStringLiteral("WASD"),
+                 QStringLiteral("WASD 摇杆"), KeyMapActionType::Hold,
+                 toRelative(overlayPos), 0.12);
+  emit keyMapChanged(keyMap_);
+  emit statusText(QStringLiteral("已添加 WASD 摇杆"));
+  update();
+}
+
 void KeyMapOverlayWidget::paintEvent(QPaintEvent *event) {
   Q_UNUSED(event);
 
@@ -155,6 +164,17 @@ void KeyMapOverlayWidget::paintEvent(QPaintEvent *event) {
 
   for (const auto &item : keyMap_.items) {
     const QPointF center = toOverlayPoint(item.pos);
+    if (item.type == KeyMapInputType::Joystick) {
+      const QRect videoRect = videoWidget_->renderedVideoRect();
+      const double radius =
+          item.radius * std::min(videoRect.width(), videoRect.height());
+      painter.setPen(QPen(QColor(255, 255, 255, 120), 2));
+      painter.setBrush(QColor(30, 144, 255, 45));
+      painter.drawEllipse(center, radius, radius);
+      painter.setPen(pen);
+      painter.setBrush(QColor(30, 144, 255, 180));
+    }
+
     const QRectF circle(center.x() - 16.0, center.y() - 16.0, 32.0, 32.0);
 
     painter.drawEllipse(circle);
@@ -344,6 +364,8 @@ void KeyMapOverlayWidget::showContextMenu(QPointF overlayPos, QPoint globalPos) 
   auto *leftTap = menu.addAction(QStringLiteral("左键 - 单击"));
   auto *rightHold = menu.addAction(QStringLiteral("右键 - 长按"));
   auto *rightTap = menu.addAction(QStringLiteral("右键 - 单击"));
+  menu.addSeparator();
+  auto *wasdJoystick = menu.addAction(QStringLiteral("WASD 摇杆"));
 
   QAction *selected = menu.exec(globalPos);
   if (!selected) {
@@ -362,6 +384,8 @@ void KeyMapOverlayWidget::showContextMenu(QPointF overlayPos, QPoint globalPos) 
     beginMouseBinding(Qt::RightButton, KeyMapActionType::Hold, overlayPos);
   } else if (selected == rightTap) {
     beginMouseBinding(Qt::RightButton, KeyMapActionType::Tap, overlayPos);
+  } else if (selected == wasdJoystick) {
+    addWasdJoystick(overlayPos);
   }
 }
 
@@ -385,8 +409,15 @@ void KeyMapOverlayWidget::showItemContextMenu(int index, QPoint globalPos) {
 
   auto &item = keyMap_.items[index];
   if (selected == setKey) {
+    if (item.type == KeyMapInputType::Joystick) {
+      emit statusText(QStringLiteral("WASD 摇杆不需要设置单个按键"));
+      return;
+    }
     showVirtualKeyboard(toOverlayPoint(item.pos), item.action, index);
   } else if (selected == hold) {
+    if (item.type == KeyMapInputType::Joystick) {
+      return;
+    }
     item.action = KeyMapActionType::Hold;
     item.label = item.type == KeyMapInputType::Mouse
                      ? QStringLiteral("%1 %2")
@@ -395,6 +426,9 @@ void KeyMapOverlayWidget::showItemContextMenu(int index, QPoint globalPos) {
     emit keyMapChanged(keyMap_);
     update();
   } else if (selected == tap) {
+    if (item.type == KeyMapInputType::Joystick) {
+      return;
+    }
     item.action = KeyMapActionType::Tap;
     item.label = item.type == KeyMapInputType::Mouse
                      ? QStringLiteral("%1 %2")

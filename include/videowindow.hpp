@@ -33,12 +33,18 @@ protected:
   void resizeEvent(QResizeEvent *event) override;
   void keyPressEvent(QKeyEvent *event) override;
   void keyReleaseEvent(QKeyEvent *event) override;
+  void focusOutEvent(QFocusEvent *event) override;
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
   void syncStageGeometry();
   void rebuildSwitchMenu();
+  void resetJoystickState();
+  void releaseJoystick();
+  void updateJoystickTouch();
   [[nodiscard]] Position relativeToDevicePosition(QPointF relativePos) const;
+  [[nodiscard]] QPointF joystickTarget(const KeyMapItem &item) const;
+  [[nodiscard]] const KeyMapItem *wasdJoystick() const;
   void sendMappedPress(const KeyMapItem &item);
   void sendMappedRelease(const KeyMapItem &item);
   [[nodiscard]] QString keyInputName(QKeyEvent *event) const;
@@ -56,6 +62,13 @@ private:
 
   QVector<KeyMapData> keyMapProfiles_;
   KeyMapData keyMap_;
+
+  bool joystickUp_ = false;
+  bool joystickDown_ = false;
+  bool joystickLeft_ = false;
+  bool joystickRight_ = false;
+  bool joystickActive_ = false;
+  QPointF joystickCurrentPos_;
 };
 
 } // namespace playa::scrcpy
