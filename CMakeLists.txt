@@ -10,7 +10,7 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
     libavcodec
     libavutil
     libswscale
-    
+
 )
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
@@ -25,6 +25,11 @@ qt_add_executable(playa
     include/scrcpy_session.hpp
     include/video_decoder.hpp
     include/yuv_opengl_widget.hpp
+    include/keymap_overlay_widget.hpp
+    include/videowindow.hpp
+    src/videowindow.cpp
+    src/keymap_overlay_widget.cpp
+    src/keymap.cpp
     src/yuv_opengl_widget.cpp
     src/video_decoder.cpp
     src/scrcpy_session.cpp

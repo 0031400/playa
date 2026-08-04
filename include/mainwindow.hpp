@@ -1,14 +1,16 @@
 #pragma once
 
 #include "adb_process.hpp"
+#include "keymap.hpp"
 #include "scrcpy_session.hpp"
-#include "yuv_opengl_widget.hpp"
+#include "videowindow.hpp"
 
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QVector>
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -20,19 +22,31 @@ public:
 private:
   void loadSettings();
   void saveSettings() const;
+
   void refreshDevices();
   void updateDeviceList(const QByteArray &output);
   void openDevice(const QString &serial);
+
   playa::scrcpy::ServerOptions makeOptions(const QString &serial) const;
+
+  void reloadKeyMaps();
+  QString keyMapDirPath() const;
 
   QLineEdit *adbPathEdit_ = nullptr;
   QLineEdit *serverLocalPathEdit_ = nullptr;
   QSpinBox *videoBitRateSpin_ = nullptr;
+
   QPushButton *saveButton_ = nullptr;
   QPushButton *refreshButton_ = nullptr;
+  QPushButton *reloadKeyMapButton_ = nullptr;
+  QPushButton *noKeyMapButton_ = nullptr;
+
   QListWidget *deviceList_ = nullptr;
+  QListWidget *keyMapList_ = nullptr;
 
   playa::adb::AdbProcess devicesAdb_;
-  playa::scrcpy::YuvOpenGLWidget *videoWidget_ = nullptr;
   playa::scrcpy::ScrcpySession session_;
+
+  QVector<playa::scrcpy::KeyMapData> keyMaps_;
+  playa::scrcpy::VideoWindow *videoWindow_ = nullptr;
 };

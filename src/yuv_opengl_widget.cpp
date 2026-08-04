@@ -6,7 +6,9 @@
 #include <qnamespace.h>
 #include <qopenglext.h>
 
+#include <QKeySequence>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QWheelEvent>
 #include <algorithm>
 #include <optional>
@@ -64,7 +66,7 @@ void main() {
 }; // namespace
 YuvOpenGLWidget::YuvOpenGLWidget(QWidget *parent) : QOpenGLWidget(parent) {
   setMinimumSize(320, 240);
-
+  setFocusPolicy(Qt::StrongFocus);
   setMouseTracking(true);
 }
 YuvOpenGLWidget::~YuvOpenGLWidget() {
@@ -75,7 +77,7 @@ YuvOpenGLWidget::~YuvOpenGLWidget() {
 }
 
 QSize YuvOpenGLWidget::minimumSizeHint() const { return {320, 240}; }
-QRect YuvOpenGLWidget::videoRect() const {
+QRect YuvOpenGLWidget::renderedVideoRect() const {
   if (!frame_.size.isValid() || width() <= 0 || height() <= 0) {
     return rect();
   }
@@ -120,27 +122,25 @@ YuvOpenGLWidget::mapToDevicePosition(QPointF widgetPos) const {
     return std::nullopt;
   }
 
-  const QRect vr = videoRect();
-  if (!vr.contains(widgetPos.toPoint())) {
+  const QRect videoRect = renderedVideoRect();
+  if (!videoRect.contains(widgetPos.toPoint())) {
     return std::nullopt;
   }
 
   const double xRatio =
-      (widgetPos.x() - vr.x()) / static_cast<double>(vr.width());
+      (widgetPos.x() - videoRect.x()) / static_cast<double>(videoRect.width());
   const double yRatio =
-      (widgetPos.y() - vr.y()) / static_cast<double>(vr.height());
+      (widgetPos.y() - videoRect.y()) / static_cast<double>(videoRect.height());
 
   const int x = std::clamp(static_cast<int>(xRatio * frame_.size.width()), 0,
                            frame_.size.width() - 1);
   const int y = std::clamp(static_cast<int>(yRatio * frame_.size.height()), 0,
                            frame_.size.height() - 1);
 
-  return Position{
-      .point = QPoint(x, y),
-      .screenSize = frame_.size,
-  };
+  return Position{.point = QPoint(x, y), .screenSize = frame_.size};
 }
 void YuvOpenGLWidget::mousePressEvent(QMouseEvent *event) {
+
   const auto position = mapToDevicePosition(event->position());
   if (!position) {
     return;
@@ -182,6 +182,7 @@ void YuvOpenGLWidget::mouseMoveEvent(QMouseEvent *event) {
 }
 
 void YuvOpenGLWidget::mouseReleaseEvent(QMouseEvent *event) {
+
   const auto position = mapToDevicePosition(event->position());
   if (!position) {
     return;
@@ -238,7 +239,7 @@ void YuvOpenGLWidget::paintGL() {
   glBindTexture(GL_TEXTURE_2D, textures_[1]);
   glActiveTexture(GL_TEXTURE2);
   glBindTexture(GL_TEXTURE_2D, textures_[2]);
-  const QRect logicalVideoRect = videoRect();
+  const QRect logicalVideoRect = renderedVideoRect();
   const int viewportX = qRound(logicalVideoRect.x() * dpr);
   const int viewportY = qRound(
       (height() - logicalVideoRect.y() - logicalVideoRect.height()) * dpr);
@@ -249,6 +250,8 @@ void YuvOpenGLWidget::paintGL() {
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   shader_.release();
 }
+QSize YuvOpenGLWidget::currentFrameSize() const { return frame_.size; }
+
 void YuvOpenGLWidget::resizeGL(int width, int height) {
   glViewport(0, 0, width, height);
 }
