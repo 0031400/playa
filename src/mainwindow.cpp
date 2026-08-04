@@ -300,7 +300,7 @@ void MainWindow::openDevice(const QString &serial) {
   if (keyMapIndex <= 0) {
     videoWindow_->clearKeyMap();
   } else if (keyMapIndex - 1 < keyMaps_.size()) {
-    videoWindow_->setKeyMap(keyMaps_[keyMapIndex - 1]);
+    videoWindow_->setKeyMapFile(keyMaps_[keyMapIndex - 1].filePath);
   }
 
   statusBar()->showMessage(QStringLiteral("Starting %1...").arg(serial));
@@ -316,7 +316,7 @@ QString MainWindow::keyMapDirPath() const {
 
 void MainWindow::reloadKeyMaps() {
   const int previousRow = keyMapList_->currentRow();
-  keyMaps_ = playa::scrcpy::loadKeyMaps(keyMapDirPath());
+  keyMaps_ = playa::scrcpy::loadKeyMapProfiles(keyMapDirPath());
 
   keyMapList_->clear();
   keyMapList_->addItem(QStringLiteral("不使用 keymap"));
@@ -376,8 +376,14 @@ void MainWindow::renameSelectedKeyMap() {
     return;
   }
 
-  keyMaps_[index].name = name;
-  if (!playa::scrcpy::saveKeyMapFile(keyMaps_[index])) {
+  playa::scrcpy::KeyMapData keyMap;
+  if (!playa::scrcpy::loadKeyMapFile(keyMaps_[index].filePath, &keyMap)) {
+    statusBar()->showMessage(QStringLiteral("读取 keymap 失败"));
+    return;
+  }
+
+  keyMap.name = name;
+  if (!playa::scrcpy::saveKeyMapFile(keyMap)) {
     statusBar()->showMessage(QStringLiteral("重命名 keymap 失败"));
     return;
   }
@@ -417,7 +423,7 @@ void MainWindow::applySelectedKeyMap() {
 
   const int index = selectedKeyMapIndex();
   if (index >= 0 && index < keyMaps_.size()) {
-    videoWindow_->setKeyMap(keyMaps_[index]);
+    videoWindow_->setKeyMapFile(keyMaps_[index].filePath);
   } else {
     videoWindow_->clearKeyMap();
   }

@@ -136,6 +136,17 @@ void VideoWindow::setKeyMap(KeyMapData keyMap) {
   emit statusText(QStringLiteral("Keymap: %1").arg(keyMap_.name));
 }
 
+void VideoWindow::setKeyMapFile(const QString &filePath) {
+  KeyMapData keyMap;
+  if (!loadKeyMapFile(filePath, &keyMap)) {
+    clearKeyMap();
+    emit statusText(QStringLiteral("读取 keymap 失败: %1").arg(filePath));
+    return;
+  }
+
+  setKeyMap(std::move(keyMap));
+}
+
 void VideoWindow::clearKeyMap() {
   keyMap_ = {};
   overlay_->clearKeyMap();

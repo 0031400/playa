@@ -40,6 +40,7 @@ struct KeyMapData {
 };
 
 QVector<KeyMapData> loadKeyMaps(const QString &dirPath);
+QVector<KeyMapData> loadKeyMapProfiles(const QString &dirPath);
 bool loadKeyMapFile(const QString &filePath, KeyMapData *out);
 bool saveKeyMapFile(const KeyMapData &keyMap);
 

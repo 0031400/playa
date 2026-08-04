@@ -21,6 +21,7 @@ public:
 
   void setFrame(YuvFrame frame);
   void setKeyMap(KeyMapData keyMap);
+  void setKeyMapFile(const QString &filePath);
   void clearKeyMap();
 
 signals:

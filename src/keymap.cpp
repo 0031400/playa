@@ -108,6 +108,37 @@ QVector<KeyMapData> loadKeyMaps(const QString &dirPath) {
   return result;
 }
 
+QVector<KeyMapData> loadKeyMapProfiles(const QString &dirPath) {
+  QDir dir(dirPath);
+  if (!dir.exists()) {
+    dir.mkpath(QStringLiteral("."));
+  }
+
+  QVector<KeyMapData> result;
+  for (const QString &fileName :
+       dir.entryList({QStringLiteral("*.json")}, QDir::Files)) {
+    const QString filePath = dir.filePath(fileName);
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+      continue;
+    }
+
+    const auto doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) {
+      continue;
+    }
+
+    const QJsonObject root = doc.object();
+    KeyMapData keyMap;
+    keyMap.filePath = filePath;
+    keyMap.name = root.value(QStringLiteral("name"))
+                      .toString(QFileInfo(filePath).baseName());
+    result.push_back(keyMap);
+  }
+
+  return result;
+}
+
 bool saveKeyMapFile(const KeyMapData &keyMap) {
   if (keyMap.filePath.isEmpty()) {
     return false;
