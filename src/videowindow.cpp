@@ -1,9 +1,11 @@
 #include "videowindow.hpp"
 
+#include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QVBoxLayout>
@@ -23,9 +25,17 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
 
   auto *bar = new QHBoxLayout;
 
+  keyMapMenuButton_ = new QToolButton(this);
+  keyMapMenuButton_->setText(QStringLiteral("Keymap"));
+  keyMapMenuButton_->setPopupMode(QToolButton::InstantPopup);
+
   editButton_ = new QToolButton(this);
   editButton_->setText(QStringLiteral("编辑"));
   editButton_->setCheckable(true);
+
+  saveKeyMapButton_ = new QToolButton(this);
+  saveKeyMapButton_->setText(QStringLiteral("保存 keymap"));
+  saveKeyMapButton_->setEnabled(false);
 
   leftMouseButton_ = new QToolButton(this);
   leftMouseButton_->setText(QStringLiteral("添加左键"));
@@ -36,7 +46,9 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
   noKeyMapButton_ = new QToolButton(this);
   noKeyMapButton_->setText(QStringLiteral("不使用 keymap"));
 
+  bar->addWidget(keyMapMenuButton_);
   bar->addWidget(editButton_);
+  bar->addWidget(saveKeyMapButton_);
   bar->addWidget(leftMouseButton_);
   bar->addWidget(rightMouseButton_);
   bar->addWidget(noKeyMapButton_);
@@ -54,10 +66,38 @@ VideoWindow::VideoWindow(QWidget *parent) : QWidget(parent) {
   videoWidget_->setFocusPolicy(Qt::StrongFocus);
 
   connect(videoWidget_, &YuvOpenGLWidget::controlMsg, this,
-          &VideoWindow::controlMsg);
+          [this](const ControlMsg &msg) {
+            if (!editButton_->isChecked()) {
+              emit controlMsg(msg);
+            }
+          });
+
+  auto *keyMapMenu = new QMenu(keyMapMenuButton_);
+  auto *editAction = keyMapMenu->addAction(QStringLiteral("编辑 keymap"));
+  editAction->setCheckable(true);
+  closeKeyMapAction_ = keyMapMenu->addAction(QStringLiteral("关闭 keymap"));
+  closeKeyMapAction_->setEnabled(false);
+  keyMapMenuButton_->setMenu(keyMapMenu);
+
+  connect(editAction, &QAction::toggled, editButton_, &QToolButton::setChecked);
+  connect(editButton_, &QToolButton::toggled, editAction, &QAction::setChecked);
+  connect(closeKeyMapAction_, &QAction::triggered, this, &VideoWindow::clearKeyMap);
 
   connect(editButton_, &QToolButton::toggled, overlay_,
           &KeyMapOverlayWidget::setEditMode);
+
+  connect(saveKeyMapButton_, &QToolButton::clicked, this, [this]() {
+    if (!keyMap_.isEnabled()) {
+      emit statusText(QStringLiteral("没有可保存的 keymap"));
+      return;
+    }
+
+    if (saveKeyMapFile(keyMap_)) {
+      emit statusText(QStringLiteral("已保存 keymap: %1").arg(keyMap_.name));
+    } else {
+      emit statusText(QStringLiteral("保存 keymap 失败: %1").arg(keyMap_.name));
+    }
+  });
 
   connect(leftMouseButton_, &QToolButton::clicked, this, [this]() {
     editButton_->setChecked(true);
@@ -91,6 +131,8 @@ void VideoWindow::setFrame(YuvFrame frame) {
 void VideoWindow::setKeyMap(KeyMapData keyMap) {
   keyMap_ = std::move(keyMap);
   overlay_->setKeyMap(keyMap_);
+  closeKeyMapAction_->setEnabled(true);
+  saveKeyMapButton_->setEnabled(true);
   emit statusText(QStringLiteral("Keymap: %1").arg(keyMap_.name));
 }
 
@@ -98,6 +140,8 @@ void VideoWindow::clearKeyMap() {
   keyMap_ = {};
   overlay_->clearKeyMap();
   editButton_->setChecked(false);
+  closeKeyMapAction_->setEnabled(false);
+  saveKeyMapButton_->setEnabled(false);
   emit statusText(QStringLiteral("不使用 keymap"));
 }
 
@@ -165,11 +209,21 @@ Position VideoWindow::relativeToDevicePosition(QPointF relativePos) const {
 }
 
 void VideoWindow::sendMappedPress(const KeyMapItem &item) {
-  emit controlMsg(
-      touchDown(static_cast<u64>(qHash(item.input)), relativeToDevicePosition(item.pos)));
+  const auto pointerId = static_cast<u64>(qHash(item.input));
+  const auto position = relativeToDevicePosition(item.pos);
+
+  emit controlMsg(touchDown(pointerId, position));
+
+  if (item.action == KeyMapActionType::Tap) {
+    emit controlMsg(touchUp(pointerId, position));
+  }
 }
 
 void VideoWindow::sendMappedRelease(const KeyMapItem &item) {
+  if (item.action == KeyMapActionType::Tap) {
+    return;
+  }
+
   emit controlMsg(
       touchUp(static_cast<u64>(qHash(item.input)), relativeToDevicePosition(item.pos)));
 }

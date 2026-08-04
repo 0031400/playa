@@ -9,6 +9,8 @@
 #include <QToolButton>
 #include <QWidget>
 
+class QAction;
+
 namespace playa::scrcpy {
 
 class VideoWindow final : public QWidget {
@@ -44,10 +46,13 @@ private:
   QWidget *stage_ = nullptr;
   YuvOpenGLWidget *videoWidget_ = nullptr;
   KeyMapOverlayWidget *overlay_ = nullptr;
+  QToolButton *keyMapMenuButton_ = nullptr;
   QToolButton *editButton_ = nullptr;
+  QToolButton *saveKeyMapButton_ = nullptr;
   QToolButton *leftMouseButton_ = nullptr;
   QToolButton *rightMouseButton_ = nullptr;
   QToolButton *noKeyMapButton_ = nullptr;
+  QAction *closeKeyMapAction_ = nullptr;
 
   KeyMapData keyMap_;
 };

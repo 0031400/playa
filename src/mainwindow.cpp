@@ -2,14 +2,18 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
 #include <QListWidgetItem>
 #include <QLatin1StringView>
+#include <QMessageBox>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStatusBar>
+#include <QDateTime>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -76,6 +80,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
   rootLayout->addWidget(new QLabel(QStringLiteral("Keymap（双击选择）"), this));
 
+  auto *keyMapButtonLayout = new QHBoxLayout;
+  addKeyMapButton_ = new QPushButton(QStringLiteral("新增"), this);
+  renameKeyMapButton_ = new QPushButton(QStringLiteral("重命名"), this);
+  deleteKeyMapButton_ = new QPushButton(QStringLiteral("删除"), this);
+
+  keyMapButtonLayout->addWidget(addKeyMapButton_);
+  keyMapButtonLayout->addWidget(renameKeyMapButton_);
+  keyMapButtonLayout->addWidget(deleteKeyMapButton_);
+  keyMapButtonLayout->addStretch();
+  rootLayout->addLayout(keyMapButtonLayout);
+
   keyMapList_ = new QListWidget(this);
   rootLayout->addWidget(keyMapList_, 1);
 
@@ -96,6 +111,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
   connect(reloadKeyMapButton_, &QPushButton::clicked, this,
           &MainWindow::reloadKeyMaps);
+  connect(addKeyMapButton_, &QPushButton::clicked, this,
+          &MainWindow::createKeyMap);
+  connect(renameKeyMapButton_, &QPushButton::clicked, this,
+          &MainWindow::renameSelectedKeyMap);
+  connect(deleteKeyMapButton_, &QPushButton::clicked, this,
+          &MainWindow::deleteSelectedKeyMap);
 
   connect(deviceList_, &QListWidget::itemDoubleClicked, this,
           [this](QListWidgetItem *item) {
@@ -104,17 +125,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
             }
           });
 
+  connect(keyMapList_, &QListWidget::itemClicked, this,
+          [this](QListWidgetItem *) { applySelectedKeyMap(); });
+
   connect(keyMapList_, &QListWidget::itemDoubleClicked, this,
-          [this](QListWidgetItem *item) {
-            const int index = keyMapList_->row(item);
-            if (videoWindow_ && index >= 0 && index < keyMaps_.size()) {
-              videoWindow_->setKeyMap(keyMaps_[index]);
-            }
-          });
+          [this](QListWidgetItem *) { applySelectedKeyMap(); });
 
   connect(noKeyMapButton_, &QPushButton::clicked, this, [this]() {
     keyMapList_->clearSelection();
-    keyMapList_->setCurrentRow(-1);
+    keyMapList_->setCurrentRow(0);
 
     if (videoWindow_) {
       videoWindow_->clearKeyMap();
@@ -278,8 +297,10 @@ void MainWindow::openDevice(const QString &serial) {
   videoWindow_->activateWindow();
 
   const int keyMapIndex = keyMapList_->currentRow();
-  if (keyMapIndex >= 0 && keyMapIndex < keyMaps_.size()) {
-    videoWindow_->setKeyMap(keyMaps_[keyMapIndex]);
+  if (keyMapIndex <= 0) {
+    videoWindow_->clearKeyMap();
+  } else if (keyMapIndex - 1 < keyMaps_.size()) {
+    videoWindow_->setKeyMap(keyMaps_[keyMapIndex - 1]);
   }
 
   statusBar()->showMessage(QStringLiteral("Starting %1...").arg(serial));
@@ -294,12 +315,114 @@ QString MainWindow::keyMapDirPath() const {
 }
 
 void MainWindow::reloadKeyMaps() {
+  const int previousRow = keyMapList_->currentRow();
   keyMaps_ = playa::scrcpy::loadKeyMaps(keyMapDirPath());
 
   keyMapList_->clear();
+  keyMapList_->addItem(QStringLiteral("不使用 keymap"));
   for (const auto &keyMap : keyMaps_) {
     keyMapList_->addItem(keyMap.name);
   }
 
+  const int row = previousRow >= 0 && previousRow < keyMapList_->count()
+                      ? previousRow
+                      : 0;
+  keyMapList_->setCurrentRow(row);
+
   statusBar()->showMessage(QStringLiteral("Keymaps: %1").arg(keyMaps_.size()));
+}
+
+void MainWindow::createKeyMap() {
+  bool ok = false;
+  const QString name =
+      QInputDialog::getText(this, QStringLiteral("新增 keymap"),
+                            QStringLiteral("名称"), QLineEdit::Normal,
+                            QStringLiteral("新 keymap"), &ok)
+          .trimmed();
+  if (!ok || name.isEmpty()) {
+    return;
+  }
+
+  playa::scrcpy::KeyMapData keyMap;
+  keyMap.name = name;
+  keyMap.filePath =
+      QDir(keyMapDirPath())
+          .filePath(QStringLiteral("keymap_%1.json")
+                        .arg(QDateTime::currentMSecsSinceEpoch()));
+
+  if (!playa::scrcpy::saveKeyMapFile(keyMap)) {
+    statusBar()->showMessage(QStringLiteral("新增 keymap 失败"));
+    return;
+  }
+
+  reloadKeyMaps();
+  keyMapList_->setCurrentRow(keyMapList_->count() - 1);
+  applySelectedKeyMap();
+}
+
+void MainWindow::renameSelectedKeyMap() {
+  const int index = selectedKeyMapIndex();
+  if (index < 0 || index >= keyMaps_.size()) {
+    return;
+  }
+
+  bool ok = false;
+  const QString name =
+      QInputDialog::getText(this, QStringLiteral("重命名 keymap"),
+                            QStringLiteral("名称"), QLineEdit::Normal,
+                            keyMaps_[index].name, &ok)
+          .trimmed();
+  if (!ok || name.isEmpty()) {
+    return;
+  }
+
+  keyMaps_[index].name = name;
+  if (!playa::scrcpy::saveKeyMapFile(keyMaps_[index])) {
+    statusBar()->showMessage(QStringLiteral("重命名 keymap 失败"));
+    return;
+  }
+
+  reloadKeyMaps();
+  keyMapList_->setCurrentRow(index + 1);
+  applySelectedKeyMap();
+}
+
+void MainWindow::deleteSelectedKeyMap() {
+  const int index = selectedKeyMapIndex();
+  if (index < 0 || index >= keyMaps_.size()) {
+    return;
+  }
+
+  const auto answer = QMessageBox::question(
+      this, QStringLiteral("删除 keymap"),
+      QStringLiteral("确定删除 \"%1\"？").arg(keyMaps_[index].name));
+  if (answer != QMessageBox::Yes) {
+    return;
+  }
+
+  if (!QFile::remove(keyMaps_[index].filePath)) {
+    statusBar()->showMessage(QStringLiteral("删除 keymap 失败"));
+    return;
+  }
+
+  reloadKeyMaps();
+  keyMapList_->setCurrentRow(0);
+  applySelectedKeyMap();
+}
+
+void MainWindow::applySelectedKeyMap() {
+  if (!videoWindow_) {
+    return;
+  }
+
+  const int index = selectedKeyMapIndex();
+  if (index >= 0 && index < keyMaps_.size()) {
+    videoWindow_->setKeyMap(keyMaps_[index]);
+  } else {
+    videoWindow_->clearKeyMap();
+  }
+}
+
+int MainWindow::selectedKeyMapIndex() const {
+  return keyMapList_->currentRow() - 1;
 }

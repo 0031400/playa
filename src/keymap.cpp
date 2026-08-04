@@ -27,13 +27,15 @@ KeyMapItem *KeyMapData::find(KeyMapInputType type, const QString &input) {
 }
 
 void KeyMapData::upsert(KeyMapInputType type, const QString &input,
-                        const QString &label, QPointF pos) {
+                        const QString &label, KeyMapActionType action,
+                        QPointF pos) {
   if (auto *item = find(type, input)) {
+    item->action = action;
     item->label = label;
     item->pos = pos;
     return;
   }
-  items.push_back({type, input, label, pos});
+  items.push_back({type, action, input, label, pos});
 }
 
 bool KeyMapData::removeAt(QPointF pos, double radius) {
@@ -72,6 +74,10 @@ bool loadKeyMapFile(const QString &filePath, KeyMapData *out) {
         obj.value(QStringLiteral("type")).toString() == QStringLiteral("mouse")
             ? KeyMapInputType::Mouse
             : KeyMapInputType::Key;
+    item.action =
+        obj.value(QStringLiteral("action")).toString() == QStringLiteral("tap")
+            ? KeyMapActionType::Tap
+            : KeyMapActionType::Hold;
     item.input = obj.value(QStringLiteral("input")).toString();
     item.label = obj.value(QStringLiteral("label")).toString(item.input);
     item.pos = QPointF(obj.value(QStringLiteral("x")).toDouble(),
@@ -116,6 +122,9 @@ bool saveKeyMapFile(const KeyMapData &keyMap) {
     obj.insert(QStringLiteral("type"), item.type == KeyMapInputType::Mouse
                                            ? QStringLiteral("mouse")
                                            : QStringLiteral("key"));
+    obj.insert(QStringLiteral("action"), item.action == KeyMapActionType::Tap
+                                             ? QStringLiteral("tap")
+                                             : QStringLiteral("hold"));
     obj.insert(QStringLiteral("input"), item.input);
     obj.insert(QStringLiteral("label"), item.label);
     obj.insert(QStringLiteral("x"), item.pos.x());

@@ -1,10 +1,16 @@
 #include "keymap_overlay_widget.hpp"
 
+#include <QAction>
+#include <QDialog>
+#include <QGridLayout>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
+#include <QPushButton>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <utility>
@@ -22,6 +28,16 @@ QString mouseInputName(Qt::MouseButton button) {
 QString mouseLabel(Qt::MouseButton button) {
   return button == Qt::RightButton ? QStringLiteral("右键")
                                    : QStringLiteral("左键");
+}
+
+QString mouseLabel(const QString &input) {
+  return input == QStringLiteral("RightButton") ? QStringLiteral("右键")
+                                                : QStringLiteral("左键");
+}
+
+QString actionLabel(KeyMapActionType action) {
+  return action == KeyMapActionType::Tap ? QStringLiteral("直接按下")
+                                         : QStringLiteral("同时按下");
 }
 
 } // namespace
@@ -77,8 +93,35 @@ bool KeyMapOverlayWidget::showOverlay() const {
   return showOverlay_;
 }
 
+void KeyMapOverlayWidget::beginKeyBinding(const QString &input,
+                                          const QString &label,
+                                          KeyMapActionType action,
+                                          QPointF overlayPos) {
+  pendingType_ = KeyMapInputType::Key;
+  pendingAction_ = action;
+  pendingInput_ = input;
+  pendingLabel_ = label;
+
+  setEditMode(true);
+  commitPendingAt(overlayPos);
+}
+
+void KeyMapOverlayWidget::beginMouseBinding(Qt::MouseButton button,
+                                            KeyMapActionType action,
+                                            QPointF overlayPos) {
+  pendingType_ = KeyMapInputType::Mouse;
+  pendingAction_ = action;
+  pendingInput_ = mouseInputName(button);
+  pendingLabel_ =
+      QStringLiteral("%1 %2").arg(mouseLabel(button), actionLabel(action));
+
+  setEditMode(true);
+  commitPendingAt(overlayPos);
+}
+
 void KeyMapOverlayWidget::beginMouseBinding(Qt::MouseButton button) {
   pendingType_ = KeyMapInputType::Mouse;
+  pendingAction_ = KeyMapActionType::Hold;
   pendingInput_ = mouseInputName(button);
   pendingLabel_ = mouseLabel(button);
 
@@ -148,11 +191,11 @@ void KeyMapOverlayWidget::mousePressEvent(QMouseEvent *event) {
   }
 
   if (event->button() == Qt::RightButton) {
-    const QPointF relative = toRelative(event->position());
-    if (keyMap_.removeAt(relative, 0.035)) {
-      emit keyMapChanged(keyMap_);
-      update();
-      emit statusText(QStringLiteral("已删除 keymap 项"));
+    const int index = hitTest(event->position());
+    if (index >= 0) {
+      showItemContextMenu(index, event->globalPosition().toPoint());
+    } else {
+      showContextMenu(event->position(), event->globalPosition().toPoint());
     }
     event->accept();
     return;
@@ -259,7 +302,8 @@ void KeyMapOverlayWidget::commitPendingAt(QPointF overlayPos) {
     return;
   }
 
-  keyMap_.upsert(pendingType_, pendingInput_, pendingLabel_, toRelative(overlayPos));
+  keyMap_.upsert(pendingType_, pendingInput_, pendingLabel_, pendingAction_,
+                 toRelative(overlayPos));
   emit keyMapChanged(keyMap_);
 
   emit statusText(QStringLiteral("已绑定: %1").arg(pendingLabel_));
@@ -272,6 +316,7 @@ void KeyMapOverlayWidget::clearPending() {
   pendingInput_.clear();
   pendingLabel_.clear();
   pendingType_ = KeyMapInputType::Key;
+  pendingAction_ = KeyMapActionType::Hold;
   draggingIndex_ = -1;
 }
 
@@ -287,6 +332,130 @@ void KeyMapOverlayWidget::setPendingKey(QKeyEvent *event) {
   pendingLabel_ = keyText;
 
   emit statusText(QStringLiteral("点击画面位置绑定按键 %1").arg(pendingLabel_));
+}
+
+void KeyMapOverlayWidget::showContextMenu(QPointF overlayPos, QPoint globalPos) {
+  QMenu menu(this);
+
+  auto *keyboardHold = menu.addAction(QStringLiteral("键盘按键 - 同时按下"));
+  auto *keyboardTap = menu.addAction(QStringLiteral("键盘按键 - 直接按下"));
+  menu.addSeparator();
+  auto *leftHold = menu.addAction(QStringLiteral("左键 - 同时按下"));
+  auto *leftTap = menu.addAction(QStringLiteral("左键 - 直接按下"));
+  auto *rightHold = menu.addAction(QStringLiteral("右键 - 同时按下"));
+  auto *rightTap = menu.addAction(QStringLiteral("右键 - 直接按下"));
+
+  QAction *selected = menu.exec(globalPos);
+  if (!selected) {
+    return;
+  }
+
+  if (selected == keyboardHold) {
+    showVirtualKeyboard(overlayPos, KeyMapActionType::Hold);
+  } else if (selected == keyboardTap) {
+    showVirtualKeyboard(overlayPos, KeyMapActionType::Tap);
+  } else if (selected == leftHold) {
+    beginMouseBinding(Qt::LeftButton, KeyMapActionType::Hold, overlayPos);
+  } else if (selected == leftTap) {
+    beginMouseBinding(Qt::LeftButton, KeyMapActionType::Tap, overlayPos);
+  } else if (selected == rightHold) {
+    beginMouseBinding(Qt::RightButton, KeyMapActionType::Hold, overlayPos);
+  } else if (selected == rightTap) {
+    beginMouseBinding(Qt::RightButton, KeyMapActionType::Tap, overlayPos);
+  }
+}
+
+void KeyMapOverlayWidget::showItemContextMenu(int index, QPoint globalPos) {
+  if (index < 0 || index >= keyMap_.items.size()) {
+    return;
+  }
+
+  QMenu menu(this);
+  auto *setKey = menu.addAction(QStringLiteral("设置键盘按键"));
+  menu.addSeparator();
+  auto *hold = menu.addAction(QStringLiteral("类型: 同时按下"));
+  auto *tap = menu.addAction(QStringLiteral("类型: 直接按下"));
+  menu.addSeparator();
+  auto *remove = menu.addAction(QStringLiteral("删除"));
+
+  QAction *selected = menu.exec(globalPos);
+  if (!selected) {
+    return;
+  }
+
+  auto &item = keyMap_.items[index];
+  if (selected == setKey) {
+    showVirtualKeyboard(toOverlayPoint(item.pos), item.action, index);
+  } else if (selected == hold) {
+    item.action = KeyMapActionType::Hold;
+    item.label = item.type == KeyMapInputType::Mouse
+                     ? QStringLiteral("%1 %2")
+                           .arg(mouseLabel(item.input), actionLabel(item.action))
+                     : item.label;
+    emit keyMapChanged(keyMap_);
+    update();
+  } else if (selected == tap) {
+    item.action = KeyMapActionType::Tap;
+    item.label = item.type == KeyMapInputType::Mouse
+                     ? QStringLiteral("%1 %2")
+                           .arg(mouseLabel(item.input), actionLabel(item.action))
+                     : item.label;
+    emit keyMapChanged(keyMap_);
+    update();
+  } else if (selected == remove) {
+    keyMap_.items.removeAt(index);
+    emit keyMapChanged(keyMap_);
+    update();
+    emit statusText(QStringLiteral("已删除 keymap 项"));
+  }
+}
+
+void KeyMapOverlayWidget::showVirtualKeyboard(QPointF overlayPos,
+                                              KeyMapActionType action,
+                                              int replaceIndex) {
+  auto *dialog = new QDialog(this);
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  dialog->setWindowTitle(QStringLiteral("选择按键"));
+
+  auto *root = new QVBoxLayout(dialog);
+  auto *grid = new QGridLayout;
+  root->addLayout(grid);
+
+  const QStringList keys = {
+      QStringLiteral("Esc"),   QStringLiteral("Tab"), QStringLiteral("Q"),
+      QStringLiteral("W"),     QStringLiteral("E"),   QStringLiteral("R"),
+      QStringLiteral("A"),     QStringLiteral("S"),   QStringLiteral("D"),
+      QStringLiteral("F"),     QStringLiteral("G"),   QStringLiteral("Z"),
+      QStringLiteral("X"),     QStringLiteral("C"),   QStringLiteral("V"),
+      QStringLiteral("Space"), QStringLiteral("Shift"), QStringLiteral("Ctrl"),
+      QStringLiteral("Alt"),
+  };
+
+  constexpr int kColumns = 6;
+  for (int i = 0; i < keys.size(); ++i) {
+    const QString key = keys[i];
+    auto *button = new QPushButton(key, dialog);
+    grid->addWidget(button, i / kColumns, i % kColumns);
+    connect(button, &QPushButton::clicked, this, [this, dialog, key, action,
+                                                  overlayPos, replaceIndex]() {
+      const QString input = QStringLiteral("Key_%1").arg(key);
+      if (replaceIndex >= 0 && replaceIndex < keyMap_.items.size()) {
+        auto &item = keyMap_.items[replaceIndex];
+        item.type = KeyMapInputType::Key;
+        item.action = action;
+        item.input = input;
+        item.label = key;
+        emit keyMapChanged(keyMap_);
+        emit statusText(QStringLiteral("已绑定: %1").arg(key));
+        update();
+      } else {
+        beginKeyBinding(input, key, action, overlayPos);
+      }
+      dialog->accept();
+    });
+  }
+
+  dialog->open();
 }
 
 } // namespace playa::scrcpy

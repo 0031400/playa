@@ -13,8 +13,14 @@ enum class KeyMapInputType {
   Mouse,
 };
 
+enum class KeyMapActionType {
+  Hold,
+  Tap,
+};
+
 struct KeyMapItem {
   KeyMapInputType type = KeyMapInputType::Key;
+  KeyMapActionType action = KeyMapActionType::Hold;
   QString input;
   QString label;
   QPointF pos;
@@ -28,7 +34,8 @@ struct KeyMapData {
   [[nodiscard]] bool isEnabled() const { return !filePath.isEmpty(); }
   [[nodiscard]] const KeyMapItem *find(KeyMapInputType type, const QString &input) const;
   KeyMapItem *find(KeyMapInputType type, const QString &input);
-  void upsert(KeyMapInputType type, const QString &input, const QString &label, QPointF pos);
+  void upsert(KeyMapInputType type, const QString &input, const QString &label,
+              KeyMapActionType action, QPointF pos);
   bool removeAt(QPointF pos, double radius);
 };
 

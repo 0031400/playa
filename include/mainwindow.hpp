@@ -30,6 +30,11 @@ private:
   playa::scrcpy::ServerOptions makeOptions(const QString &serial) const;
 
   void reloadKeyMaps();
+  void createKeyMap();
+  void renameSelectedKeyMap();
+  void deleteSelectedKeyMap();
+  void applySelectedKeyMap();
+  [[nodiscard]] int selectedKeyMapIndex() const;
   QString keyMapDirPath() const;
 
   QLineEdit *adbPathEdit_ = nullptr;
@@ -39,6 +44,9 @@ private:
   QPushButton *saveButton_ = nullptr;
   QPushButton *refreshButton_ = nullptr;
   QPushButton *reloadKeyMapButton_ = nullptr;
+  QPushButton *addKeyMapButton_ = nullptr;
+  QPushButton *renameKeyMapButton_ = nullptr;
+  QPushButton *deleteKeyMapButton_ = nullptr;
   QPushButton *noKeyMapButton_ = nullptr;
 
   QListWidget *deviceList_ = nullptr;

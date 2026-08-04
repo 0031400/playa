@@ -26,6 +26,10 @@ public:
   void setShowOverlay(bool enabled);
   [[nodiscard]] bool showOverlay() const;
 
+  void beginKeyBinding(const QString &input, const QString &label,
+                       KeyMapActionType action, QPointF overlayPos);
+  void beginMouseBinding(Qt::MouseButton button, KeyMapActionType action,
+                         QPointF overlayPos);
   void beginMouseBinding(Qt::MouseButton button);
 
 signals:
@@ -44,6 +48,10 @@ private:
   [[nodiscard]] QPointF toOverlayPoint(QPointF relativePos) const;
   [[nodiscard]] int hitTest(QPointF overlayPos) const;
 
+  void showContextMenu(QPointF overlayPos, QPoint globalPos);
+  void showItemContextMenu(int index, QPoint globalPos);
+  void showVirtualKeyboard(QPointF overlayPos, KeyMapActionType action,
+                           int replaceIndex = -1);
   void commitPendingAt(QPointF overlayPos);
   void clearPending();
   void setPendingKey(QKeyEvent *event);
@@ -57,6 +65,7 @@ private:
   QString pendingInput_;
   QString pendingLabel_;
   KeyMapInputType pendingType_ = KeyMapInputType::Key;
+  KeyMapActionType pendingAction_ = KeyMapActionType::Hold;
 
   int draggingIndex_ = -1;
 };
